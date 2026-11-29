@@ -752,175 +752,315 @@ const STUDENT_ROSTER = [
 const QUESTIONS = [
   {
     id:1, type:'mcq',
-    text:'Which command displays the MAC address table on a Cisco switch?',
-    options:['show ip route','show mac-address-table','show vlan brief','show interfaces trunk'],
+    text:'Which device is used to connect different networks together?',
+    options:['Switch','Router','Access Point','Hub'],
     correct:1,
+    wrongReasons:{
+      0:'A Switch operates at Layer 2 and forwards frames within the same network (LAN), not between different networks.',
+      2:'An Access Point extends a wired LAN to wireless clients within the same network; it does not route between different networks.',
+      3:'A Hub is a Layer 1 repeater that simply floods signals within a single collision domain/network.'
+    },
+    explanation:'Router — A Router operates at Layer 3 (Network layer) and uses IP addresses to route packets between different networks.'
   },
   {
     id:2, type:'mcq',
-    text:'How many bits are in a MAC address?',
-    options:['32','64','48','128'],
+    text:'The Network Access Layer in the TCP/IP model corresponds to which OSI layers?',
+    options:['Network + Data Link','Application + Presentation + Session','Data Link + Physical','Transport + Network'],
     correct:2,
+    wrongReasons:{
+      0:'In TCP/IP, the Network layer of OSI maps to the Internet layer, not the Network Access layer.',
+      1:'Application + Presentation + Session map to the TCP/IP Application layer.',
+      3:'Transport maps to TCP/IP Transport, and Network maps to TCP/IP Internet.'
+    },
+    explanation:'Data Link + Physical — The TCP/IP Network Access (Link) layer combines OSI Layer 2 (Data Link) and Layer 1 (Physical).'
   },
   {
     id:3, type:'mcq',
     text:'By default, a dynamic CAM table entry expires after how long of inactivity?',
-    options:['30 seconds','60 seconds','1 hour','300 seconds (5 minutes)'],
+    options:['30 seconds','60 seconds','1 hour','300 seconds'],
     correct:3,
+    wrongReasons:{
+      0:'30 seconds is much shorter than the default Cisco CAM aging timer (30 seconds is closer to STP listening+learning delay).',
+      1:'60 seconds is not the default aging time on Cisco switches.',
+      2:'1 hour (3600 seconds) is far longer than the standard dynamic MAC aging timer.'
+    },
+    explanation:'300 seconds (5 minutes) — Cisco switches age out inactive dynamic MAC entries after 300 seconds by default.'
   },
   {
     id:4, type:'mcq',
-    text:'Which device floods every frame out of all of its ports?',
-    options:['Hub','Switch','Router','Layer 3 switch'],
+    text:'You have a Full Mesh network with 8 devices. What is the minimum number of cables needed so that every device is directly connected to every other device?',
+    options:['28','56','64','8'],
     correct:0,
+    wrongReasons:{
+      1:'56 is D × (D − 1) without dividing by 2 (that counts each bidirectional link twice).',
+      2:'64 is D², which does not represent unique point-to-point cables in a full mesh.',
+      3:'8 cables would only form a ring or star, not a full mesh where every device connects to every other device.'
+    },
+    explanation:'28 — Using the full mesh formula N × (N − 1) / 2 = 8 × 7 / 2 = 28 cables.'
   },
   {
     id:5, type:'mcq',
-    text:'Which Windows command shows the Physical Address (MAC) of an adapter?',
-    options:['ping','tracert','ipconfig /all','netstat'],
-    correct:2,
+    text:'When you ping another device, the messages use the ICMP protocol. At which OSI layer does ICMP operate, and what is its PDU called?',
+    options:['Transport Layer – Segment','Data Link Layer – Frame','Application Layer – Data','Network Layer – Packet'],
+    correct:3,
+    wrongReasons:{
+      0:'ICMP does not use TCP or UDP and does not operate at the Transport layer.',
+      1:'The Data Link layer handles Frames (MAC addresses), whereas ICMP is an IP-level Layer 3 control protocol.',
+      2:'Although ping is triggered by an application/CLI tool, ICMP itself is a Layer 3 Network protocol, not Layer 7.'
+    },
+    explanation:'Network Layer – Packet — ICMP operates at Layer 3 (Network layer) alongside IP, so its PDU is a Packet.'
   },
   {
     id:6, type:'mcq',
     text:'Which rack houses the Core Switch, routers, and servers in the Data Center / Server Room?',
     options:['IDF','MDF','Patch panel','Access closet'],
     correct:1,
+    wrongReasons:{
+      0:'IDF (Intermediate Distribution Frame) is a floor/building wiring closet that houses Access switches, not the main Data Center.',
+      2:'A Patch panel is passive cabling hardware used inside a rack, not the main distribution rack itself.',
+      3:'An Access closet (like an IDF) holds user-facing access switches, not Core switches and servers.'
+    },
+    explanation:'MDF — The Main Distribution Frame (MDF) is the central room/rack housing Core switches, routers, and servers.'
   },
   {
     id:7, type:'mcq',
     text:'The first 24 bits of a MAC address (the OUI) identify the:',
     options:['Unique NIC serial number','VLAN','Vendor / manufacturer','Switch port'],
     correct:2,
+    wrongReasons:{
+      0:'The last 24 bits identify the unique NIC serial number assigned by the vendor, not the first 24 bits.',
+      1:'VLAN IDs are carried in 802.1Q tags, not inside the MAC address.',
+      3:'Switch ports are local physical interfaces, not encoded in the burned-in MAC address.'
+    },
+    explanation:'Vendor / manufacturer — The first 24 bits (OUI) are assigned by IEEE to identify the hardware manufacturer.'
   },
   {
     id:8, type:'mcq',
     text:'Which duplex mode requires CSMA/CD to detect collisions and coordinate turns?',
     options:['Full duplex','Half duplex','Both','Neither'],
     correct:1,
+    wrongReasons:{
+      0:'Full duplex allows simultaneous send and receive on separate wire pairs, so collisions cannot occur and CSMA/CD is disabled.',
+      2:'Only half duplex needs CSMA/CD; full duplex does not.',
+      3:'Half duplex definitely requires CSMA/CD to manage shared medium access and collisions.'
+    },
+    explanation:'Half duplex — Devices share the medium and cannot transmit and receive at the same time, so CSMA/CD is required.'
   },
   {
     id:9, type:'mcq',
     text:'Which port type is typically used (often copper or fiber SFP) to connect a switch to another switch?',
     options:['Access port','Console port','Uplink port','Management port'],
     correct:2,
+    wrongReasons:{
+      0:'Access ports connect end-user devices (PCs, printers, phones) in a single VLAN.',
+      1:'A Console port is used for out-of-band CLI configuration, not for forwarding network traffic between switches.',
+      3:'A Management port is for device administration only, not switch-to-switch traffic.'
+    },
+    explanation:'Uplink port — Uplink ports (copper or fiber SFP) are used to interconnect switches (e.g., Access to Distribution/Core).'
   },
   {
     id:10, type:'mcq',
     text:'What is the role of the Distribution layer in a 3-tier design?',
     options:['Connect end-user PCs directly','Aggregate each building\'s Access switches and save long-haul fiber to the Core','Replace the Core completely','Act as a hub for the Access layer'],
     correct:1,
+    wrongReasons:{
+      0:'Connecting end-user PCs directly is the role of the Access layer, not the Distribution layer.',
+      2:'Replacing/merging the Core and Distribution layers is the 2-tier Collapsed Core design, not 3-tier.',
+      3:'Distribution switches perform intelligent switching/routing and policy enforcement, not hub-style flooding.'
+    },
+    explanation:'Aggregate each building\'s Access switches and save long-haul fiber to the Core — Distribution sits between Access and Core to aggregate links and enforce policies.'
   },
   {
     id:11, type:'mcq',
     text:'A Collapsed Core (2-tier) design merges which two layers?',
     options:['Access + Distribution','Access + Core','Core + Distribution','All three layers'],
     correct:2,
+    wrongReasons:{
+      0:'Access remains a separate layer for end devices; Core and Distribution are the two layers merged.',
+      1:'Distribution is not left alone with Access merged into Core.',
+      3:'A 2-tier design still keeps Access separate from the merged Core+Distribution layer.'
+    },
+    explanation:'Core + Distribution — Collapsed Core combines Core and Distribution functions into a single tier for smaller networks.'
   },
   {
     id:12, type:'mcq',
     text:'Which design connects every Leaf to every Spine in a full mesh using Layer 3 routed ports?',
     options:['StackWise','Collapsed Core','Spine & Leaf','Hub-and-spoke'],
     correct:2,
+    wrongReasons:{
+      0:'StackWise combines physical switches into one logical switch using stack cables, not a L3 Leaf-Spine mesh.',
+      1:'Collapsed Core is a 2-tier campus hierarchy (Access + Core/Distribution), not a Leaf-Spine data center fabric.',
+      3:'Hub-and-spoke has a single central hub, whereas every Leaf connects to every Spine in a mesh.'
+    },
+    explanation:'Spine & Leaf — Every Leaf switch connects to every Spine switch via Layer 3 links, avoiding STP and ensuring predictable latency.'
   },
   {
     id:13, type:'mcq',
     text:'What does StackWise / VSS do?',
     options:['Splits one switch into many virtual hubs','Combines multiple physical switches into one logical switch with shared management','Converts a switch into a router','Disables MAC learning'],
     correct:1,
+    wrongReasons:{
+      0:'It merges switches into one logical unit rather than splitting a switch into hubs.',
+      2:'StackWise/VSS is about switch virtualization/clustering, not converting a switch into a router.',
+      3:'MAC learning still works normally across the unified logical switch.'
+    },
+    explanation:'Combines multiple physical switches into one logical switch with shared management — simplifying management and enabling cross-switch port-channels.'
   },
   {
     id:14, type:'mcq',
     text:'Where are Access Switches that connect directly to employee PCs usually placed?',
     options:['In the MDF only','In the IDF on each floor','Inside the servers','At the ISP'],
     correct:1,
+    wrongReasons:{
+      0:'The MDF is the central server/core room; running every floor\'s PC cables back to the MDF wastes cabling and exceeds distance limits.',
+      2:'Switches are rack-mounted network devices, not installed inside servers.',
+      3:'Access switches are on-premises near end users, not at the ISP.'
+    },
+    explanation:'In the IDF on each floor — Placing Access switches in each floor\'s IDF keeps horizontal Ethernet runs under 100 meters.'
   },
   {
     id:15, type:'mcq',
     text:'A switch receives a frame whose destination MAC is NOT in the CAM table. What does it do?',
     options:['Drops the frame','Floods it out all ports except the one it arrived on','Sends it back to the sender','Sends it only to the router'],
     correct:1,
+    wrongReasons:{
+      0:'Switches only drop frames on errors/ACL/security violations, not simply because the destination MAC is unknown.',
+      2:'A switch never sends an unknown-unicast frame back out the ingress port where the sender is.',
+      3:'Layer 2 switches do not know where a router is for unknown Layer 2 MACs; they flood within the VLAN.'
+    },
+    explanation:'Floods it out all ports except the one it arrived on — This unknown-unicast flooding lets the real destination receive it and reply so the switch can learn its MAC.'
   },
   {
     id:16, type:'mcq',
-    text:'Which is an advantage of full duplex?',
-    options:['It needs CSMA/CD','It shares a single wire pair','It causes occasional collisions','Zero collisions and doubled effective throughput'],
-    correct:3,
+    text:'Which of the following statements about fiber optic cables is correct?',
+    options:['Multi-Mode uses a laser and supports distances of tens of kilometers','Single-Mode has a large core (~50–62.5 µm) and uses an LED','Single-Mode has a small core (~8–10 µm), uses a laser, and is suitable for WAN','Multi-Mode is more expensive than Single-Mode and provides higher bandwidth'],
+    correct:2,
+    wrongReasons:{
+      0:'Multi-Mode uses an LED/VCSEL light source and is limited to shorter LAN/campus distances, not tens of kilometers.',
+      1:'A ~50–62.5 µm core with an LED describes Multi-Mode fiber, not Single-Mode.',
+      3:'Single-Mode optics/lasers are generally more expensive for long-haul and provide higher distance/bandwidth than Multi-Mode.'
+    },
+    explanation:'Single-Mode has a small core (~8–10 µm), uses a laser, and is suitable for WAN — Its narrow core prevents modal dispersion over long distances.'
   },
   {
     id:17, type:'mcq',
     text:'A PC with a 1 Gbps NIC and a Cat6 cable connects to a switch port manually set to 10 Mbps. At what speed does the link run?',
     options:['1 Gbps','100 Mbps','10 Mbps','The link will not come up'],
     correct:2,
+    wrongReasons:{
+      0:'Even though the NIC and Cat6 cable support 1 Gbps, the link cannot exceed the speed configured on the switch port.',
+      1:'The switch port is manually forced to 10 Mbps, so it will not negotiate 100 Mbps.',
+      3:'1 Gbps NICs are backward-compatible with 10 Mbps, so the link comes up at 10 Mbps (though duplex mismatch can happen if duplex is also hardcoded).'
+    },
+    explanation:'10 Mbps — Link speed is always limited to the lowest speed supported/configured on either end of the link.'
   },
   {
     id:18, type:'mcq',
     text:'Which of these is a valid speed to throttle a 100 Mbps port down to?',
     options:['70 Mbps','55 Mbps','99 Mbps','10 Mbps'],
     correct:3,
+    wrongReasons:{
+      0:'Ethernet port speed settings only support standard IEEE increments (10 / 100 / 1000 / 10000 Mbps), not 70 Mbps.',
+      1:'55 Mbps is not a standard Ethernet interface speed.',
+      2:'99 Mbps is not a valid Ethernet speed setting.'
+    },
+    explanation:'10 Mbps — Standard Ethernet interface speeds step in powers of 10 (10, 100, 1000 Mbps).'
   },
   {
     id:19, type:'mcq',
     text:'A company in a single building needs a simple, low-cost design for a small-to-medium network. Which design fits best?',
     options:['3-tier with Distribution switches','2-tier Collapsed Core','Spine & Leaf with Leaf-to-Leaf links','A hub-based network'],
     correct:1,
+    wrongReasons:{
+      0:'A full 3-tier design adds unnecessary hardware and cost for a single small-to-medium building.',
+      2:'Spine & Leaf is built for high-throughput data centers, and Leaf-to-Leaf links violate Spine & Leaf rules.',
+      3:'Hubs are obsolete, half-duplex only, and cause severe collisions.'
+    },
+    explanation:'2-tier Collapsed Core — Merging Core and Distribution keeps the design simple and cost-effective for a single building.'
   },
   {
     id:20, type:'mcq',
     text:'An engineer connects Stack 1 on switch A to Stack 1 on switch B (1-to-1) when cabling a StackWise stack. What is wrong?',
-    options:['Nothing, this is correct','Stack ports must be cross-connected (Stack 1 to Stack 2)','Stack cables must be fiber','Stack cables carry power only'],
+    options:['Nothing, this is correct','Stack ports must be cross-connected','Stack cables must be fiber','Stack cables carry power only'],
     correct:1,
+    wrongReasons:{
+      0:'Connecting Stack 1 to Stack 1 breaks the redundant StackWise ring topology.',
+      2:'StackWise uses dedicated copper stacking cables, not fiber.',
+      3:'StackWise data cables carry high-speed backplane data/control traffic (StackPower is separate).'
+    },
+    explanation:'Stack ports must be cross-connected — StackWise requires Stack 1 on one switch to connect to Stack 2 on the next switch to form a closed ring.'
   },
   {
     id:21, type:'mcq',
     text:'A data center wants to eliminate STP and use Layer 3 routed links. Which design and rule apply?',
     options:['Spine & Leaf; never connect Leaf-to-Leaf or Spine-to-Spine','Spine & Leaf; never connect Leaf-to-Spine','Collapsed Core; never connect Core-to-Access','3-tier; never connect Distribution-to-Core'],
     correct:0,
+    wrongReasons:{
+      1:'Leaf-to-Spine links are the exact connections that form the Spine & Leaf fabric.',
+      2:'Core-to-Access is the fundamental connection in Collapsed Core.',
+      3:'Distribution-to-Core is required in a 3-tier campus design.'
+    },
+    explanation:'Spine & Leaf; never connect Leaf-to-Leaf or Spine-to-Spine — All traffic flows Leaf → Spine → Leaf over L3 ECMP links without STP.'
   },
   {
     id:22, type:'mcq',
     text:'A campus has several buildings with long fiber runs back to the Core. Which design reduces long-haul fiber, and what is the maximum number of Distribution switches per building?',
     options:['3-tier; max 2','2-tier; max 2','3-tier; max 4','Spine & Leaf; max 1'],
     correct:0,
+    wrongReasons:{
+      1:'A 2-tier design lacks a separate Distribution tier in each building, meaning every Access switch would need long-haul fiber to the Core.',
+      2:'Using more than 2 Distribution switches per building adds unnecessary cost and STP/routing complexity.',
+      3:'Spine & Leaf is for data centers, not multi-building campus distribution.'
+    },
+    explanation:'3-tier; max 2 — Placing up to 2 redundant Distribution switches per building aggregates Access switches locally and minimizes long fiber runs to the Core.'
   },
   {
     id:23, type:'tf',
     text:'A Layer 2 switch makes its forwarding decisions based on IP addresses.',
     correct:false,
+    explanation:'False — A Layer 2 switch forwards frames based on MAC addresses (Layer 2) in its CAM table, not IP addresses (Layer 3).'
   },
   {
     id:24, type:'tf',
     text:'Full duplex is the default on switch ports and is auto-negotiated when a PC connects.',
     correct:true,
+    explanation:'True — Modern switch ports and NICs use auto-negotiation by default and select full duplex at the highest common speed.'
   },
   {
     id:25, type:'tf',
     text:'A hub keeps a MAC address table to forward frames to the correct port.',
     correct:false,
+    explanation:'False — A hub is a Layer 1 device with no MAC table; it repeats/floods every incoming signal out all other ports.'
   },
   {
     id:26, type:'tf',
     text:'RSTP (802.1w) reduces failover time from about 50 seconds to sub-second.',
     correct:true,
+    explanation:'True — Classic STP (802.1D) takes ~30–50 seconds to converge, whereas RSTP (802.1w) converges in under a second.'
   },
   {
     id:27, type:'tf',
     text:'In a Spine & Leaf design, Spine-to-Spine links are recommended for redundancy.',
     correct:false,
+    explanation:'False — Spine switches must never connect to each other (nor Leaf-to-Leaf); redundancy comes from every Leaf connecting to every Spine.'
   },
   {
     id:28, type:'tf',
     text:'Routed Access uses IP routing between layers and avoids Layer 2 STP issues.',
     correct:true,
+    explanation:'True — Routed Access pushes Layer 3 routing down to the Access layer, eliminating Layer 2 loops and Spanning Tree blocking.'
   },
   {
     id:29, type:'tf',
     text:'Using a higher-category cable can raise a port\'s speed above what the port is configured for.',
     correct:false,
+    explanation:'False — A better cable (e.g., Cat6a) cannot exceed the hardware or manually configured speed limit of the switch port or NIC.'
   },
   {
     id:30, type:'tf',
     text:'The main purpose of adding a Distribution layer is to aggregate Access switches and reduce long fiber runs to the Core.',
     correct:true,
+    explanation:'True — The Distribution layer aggregates multiple Access switches in a building/area so only a pair of uplinks needs to run to the Core.'
   },
 ];
 
@@ -1535,8 +1675,14 @@ function renderReview(){
       const fCls='tf-btn'+(q.correct===false?' correct':'')+(userAns===false&&q.correct!==false?' wrong':'');
       html+=`<div class="tf-options"><div class="${tCls}">True</div><div class="${fCls}">False</div></div>`;
     }
-    if(q.explanation){
-      html+=`<div style="margin-top:10px;padding:10px 14px;background:var(--ieee-light);border-radius:8px;font-size:13px;color:var(--ieee-dark);border-left:3px solid var(--ieee-accent);">${q.explanation}</div>`;
+    if(!isCorrect && (q.explanation || (hasAns && q.wrongReasons && q.wrongReasons[userAns]))){
+      const wrongWhy = (hasAns && q.type==='mcq' && q.wrongReasons && q.wrongReasons[userAns])
+        ? `<div style="margin-bottom:6px;color:#991b1b;"><strong>Why your answer is wrong:</strong> ${q.wrongReasons[userAns]}</div>`
+        : (!hasAns ? `<div style="margin-bottom:6px;color:#92400e;"><strong>Unanswered:</strong> No option was selected.</div>` : '');
+      const rightWhy = q.explanation
+        ? `<div style="color:#065f46;"><strong>Correct answer:</strong> ${q.explanation}</div>`
+        : '';
+      html+=`<div style="margin-top:10px;padding:12px 14px;background:#fef2f2;border-radius:8px;font-size:13px;border-left:3px solid var(--danger);">${wrongWhy}${rightWhy}</div>`;
     }
     html+='</div>';
   });
