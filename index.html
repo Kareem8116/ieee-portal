@@ -564,6 +564,12 @@ textarea{resize:vertical;min-height:70px;}
     <!-- Submissions -->
     <div class="admin-panel" id="tab-submissions">
       <div class="card" style="margin-bottom:16px;">
+        <div class="card-title">Live Exam Start &amp; Timer Control</div>
+        <div class="card-sub">Set duration and press Start to launch a quiz for everyone simultaneously</div>
+        <div id="examTimerMsg"></div>
+        <div id="examTimerControlList"></div>
+      </div>
+      <div class="card" style="margin-bottom:16px;">
         <div class="card-title">Exam Retake Control</div>
         <div class="card-sub">Grant 1 retake attempt for a specific student or all students</div>
         <div id="retakeMsg"></div>
@@ -1453,6 +1459,41 @@ let submitted = false;
 let currentExam = null;
 let autoRefreshInterval = null;
 let serverSubDetails = {};
+let serverExamTimers = {};
+let serverClockOffset = 0; // serverNow - Date.now()
+let liveTickInterval = null;
+let studentTimerPollInterval = null;
+
+function getSyncedNow(){ return Date.now() + serverClockOffset; }
+function formatRemaining(ms){
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${rem < 10 ? '0' : ''}${rem}`;
+}
+async function fetchExamTimers(){
+  try{
+    const res = await fetch(`${CONFIG.appsScriptUrl}?action=getExamTimers`);
+    const data = await res.json();
+    if(data && data.examTimers){
+      serverExamTimers = data.examTimers;
+      if(data.serverNow) serverClockOffset = Number(data.serverNow) - Date.now();
+      if(document.getElementById('page-dashboard').classList.contains('active')) renderExams();
+      if(document.getElementById('page-admin').classList.contains('active')) renderExamTimerControl();
+    }
+  }catch(e){}
+}
+function ensureLiveTick(){
+  if(liveTickInterval) return;
+  liveTickInterval = setInterval(()=>{
+    if(document.getElementById('page-dashboard').classList.contains('active')){
+      updateDashboardCountdowns();
+    }
+    if(document.getElementById('page-admin').classList.contains('active')){
+      updateAdminCountdowns();
+    }
+  }, 1000);
+}
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    ROUTING
@@ -1554,6 +1595,14 @@ function loadDashboard(){
   showPage('page-dashboard');
   renderExams();
   loadGrades();
+  fetchExamTimers();
+  ensureLiveTick();
+  clearInterval(studentTimerPollInterval);
+  studentTimerPollInterval = setInterval(()=>{
+    if(currentStudent && document.getElementById('page-dashboard').classList.contains('active')){
+      fetchExamTimers();
+    }
+  }, 8000);
 }
 
 function goToDashboard(){
@@ -1573,9 +1622,29 @@ function renderExams(){
   wrap.innerHTML = CONFIG.exams.map(exam => {
     const done = submittedExams.includes(exam.id);
     const hasActiveState = !done && !!localStorage.getItem('quiz_state_'+currentStudent.id+'_'+exam.id);
-    const statusClass = !exam.open ? 'status-locked' : done ? 'status-submitted' : 'status-open';
-    const statusLabel = !exam.open ? 'Locked' : done ? 'Submitted' : hasActiveState ? 'In Progress' : 'Open';
-    const canStart = exam.open && !done;
+    const t = serverExamTimers[exam.id];
+    const nowSynced = getSyncedNow();
+    const remMs = t ? (t.endTime - nowSynced) : 0;
+    const isRunning = !!(exam.open && t && remMs > 0);
+    const isExpired = !!(exam.open && t && remMs <= 0);
+    const shownDuration = t && t.durationMin ? t.durationMin : exam.duration;
+
+    let statusClass = 'status-locked';
+    let statusLabel = 'Locked';
+    if(!exam.open){
+      statusClass = 'status-locked'; statusLabel = 'Locked';
+    } else if(done){
+      statusClass = 'status-submitted'; statusLabel = 'Submitted';
+    } else if(!t){
+      statusClass = 'status-locked'; statusLabel = 'Waiting to Start';
+    } else if(isExpired){
+      statusClass = 'status-locked'; statusLabel = 'Time Expired';
+    } else if(isRunning){
+      statusClass = 'status-open';
+      statusLabel = `${hasActiveState ? 'In Progress' : 'Open'} • <span id="dash-cd-${exam.id}">${formatRemaining(remMs)}</span>`;
+    }
+
+    const canStart = isRunning && !done;
     const hasLocalDetail = done && (!!localStorage.getItem(`sub_details_${currentStudent.id}_${exam.id}`) || !!localStorage.getItem(`sub_detail_${currentStudent.id}_${exam.id}`));
     const hasServerDetail = done && !!(serverSubDetails[exam.label] && (!Array.isArray(serverSubDetails[exam.label]) || serverSubDetails[exam.label].length > 0));
     const canReview = done && exam.showAnswers && (hasLocalDetail || hasServerDetail);
@@ -1583,7 +1652,7 @@ function renderExams(){
     return `<div class="exam-card">
       <div class="exam-info">
         <div class="exam-name">${exam.label}</div>
-        <div class="exam-meta">${exam.duration} min &nbsp;|&nbsp; ${exam.maxGrade} marks</div>
+        <div class="exam-meta">${shownDuration} min &nbsp;|&nbsp; ${exam.maxGrade} marks</div>
       </div>
       <div style="display:flex;align-items:center;gap:10px;">
         <span class="exam-status ${statusClass}">${statusLabel}</span>
@@ -1594,9 +1663,26 @@ function renderExams(){
   }).join('');
 }
 
+function updateDashboardCountdowns(){
+  let needsRerender = false;
+  const nowSynced = getSyncedNow();
+  (CONFIG.exams || []).forEach(exam => {
+    const el = document.getElementById(`dash-cd-${exam.id}`);
+    const t = serverExamTimers[exam.id];
+    if(el && t){
+      const rem = t.endTime - nowSynced;
+      if(rem <= 0){ needsRerender = true; }
+      else { el.textContent = formatRemaining(rem); }
+    }
+  });
+  if(needsRerender) renderExams();
+}
+
 function syncServerRetakes(data){
   if(!currentStudent || !data) return;
   if(data.submissionDetails) serverSubDetails = data.submissionDetails;
+  if(data.examTimers) serverExamTimers = data.examTimers;
+  if(data.serverNow) serverClockOffset = Number(data.serverNow) - Date.now();
   const subsByTitle = data.submissionsByTitle || {};
   const grants = data.retakeGrants || {};
   const subKey = 'submitted_' + currentStudent.id;
@@ -1730,27 +1816,35 @@ function saveExamState(){
 function startExam(examId){
   currentExam = CONFIG.exams.find(e=>e.id===examId);
   if(!currentExam) return;
+  const t = serverExamTimers[examId];
+  const nowSynced = getSyncedNow();
+  if(!t || t.endTime <= nowSynced){
+    toast('Exam has not started yet or time has expired.');
+    renderExams();
+    return;
+  }
   QUESTIONS = getQuestionsForExam(examId);
 
   submitted=false;
   document.getElementById('unansweredWarn').style.display='none';
   document.getElementById('unansweredWarn').innerHTML='';
 
+  const syncedEndLocal = t.endTime - serverClockOffset;
   let saved = null;
   try{
     const raw = localStorage.getItem(getExamStateKey(examId));
     if(raw) saved = JSON.parse(raw);
   }catch(e){}
 
-  if(saved && saved.endTime && saved.startTime){
+  if(saved && saved.startTime && saved.startTime >= (t.startedAt - serverClockOffset - 5000)){
     quizStartTime = new Date(saved.startTime);
-    examEndTime = saved.endTime;
+    examEndTime = syncedEndLocal;
     answers = saved.answers || {};
     tabSwitchCount = saved.tabSwitchCount || 0;
   } else {
     const now = Date.now();
     quizStartTime = new Date(now);
-    examEndTime = now + currentExam.duration * 60 * 1000;
+    examEndTime = syncedEndLocal;
     answers = {};
     tabSwitchCount = 0;
     saveExamState();
@@ -2077,6 +2171,9 @@ function enterAdminPanel(){
   populateStudentDropdown();
   populateRetakeDropdowns();
   renderShowAnswersControl();
+  renderExamTimerControl();
+  fetchExamTimers();
+  ensureLiveTick();
   loadSubmissions();
   loadStudentList();
   startAutoRefresh();
@@ -2086,6 +2183,94 @@ function enterAdminPanel(){
       switchAdminTab(savedTab);
     }
   }catch(e){}
+}
+
+function renderExamTimerControl(){
+  const wrap = document.getElementById('examTimerControlList');
+  if(!wrap) return;
+  const nowSynced = getSyncedNow();
+  wrap.innerHTML = (CONFIG.exams || []).map(ex => {
+    const t = serverExamTimers[ex.id];
+    const remMs = t ? (t.endTime - nowSynced) : 0;
+    const isRunning = !!(t && remMs > 0);
+    const isExpired = !!(t && remMs <= 0);
+    const durVal = (t && t.durationMin) ? t.durationMin : ex.duration;
+    let badgeHtml = `<span class="exam-status status-locked">Not Started</span>`;
+    if(isRunning){
+      badgeHtml = `<span class="exam-status status-open">Running • <span id="adm-cd-${ex.id}">${formatRemaining(remMs)}</span></span>`;
+    } else if(isExpired){
+      badgeHtml = `<span class="exam-status status-locked">Expired</span>`;
+    }
+    return `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 14px;border:1.5px solid var(--border);border-radius:10px;margin-bottom:8px;background:var(--bg);">
+      <div>
+        <div style="font-weight:700;font-size:14px;color:var(--ieee-dark);">${ex.label}</div>
+        <div style="margin-top:4px;">${badgeHtml}${!ex.open?' <span style="font-size:11px;color:var(--text-muted);">(Closed in config)</span>':''}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <label style="font-size:12px;color:var(--text-muted);margin:0;">Duration (min):</label>
+        <input type="number" id="dur-${ex.id}" value="${durVal}" min="1" max="180" style="width:74px;padding:6px 8px;font-size:13px;border:1.5px solid var(--border);border-radius:7px;background:#fff;" />
+        <button class="btn btn-success btn-sm" id="startBtn-${ex.id}" onclick="startAdminExam('${ex.id}')">${isRunning?'Restart':'Start'}</button>
+        ${t ? `<button class="btn btn-danger btn-sm" onclick="stopAdminExam('${ex.id}')">Stop</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updateAdminCountdowns(){
+  let needsRerender = false;
+  const nowSynced = getSyncedNow();
+  (CONFIG.exams || []).forEach(ex => {
+    const el = document.getElementById(`adm-cd-${ex.id}`);
+    const t = serverExamTimers[ex.id];
+    if(el && t){
+      const rem = t.endTime - nowSynced;
+      if(rem <= 0){ needsRerender = true; }
+      else { el.textContent = formatRemaining(rem); }
+    }
+  });
+  if(needsRerender) renderExamTimerControl();
+}
+
+async function startAdminExam(examId){
+  const durInput = document.getElementById(`dur-${examId}`);
+  const duration = Math.max(1, parseInt(durInput ? durInput.value : '30', 10) || 30);
+  const msgEl = document.getElementById('examTimerMsg');
+  const btn = document.getElementById(`startBtn-${examId}`);
+  msgEl.innerHTML = '';
+  if(btn){ btn.disabled = true; btn.textContent = 'Starting...'; }
+  try{
+    const data = await apiWrite({ action:'startExamTimer', examId, duration, adminKey:CONFIG.adminPassword });
+    if(data.ok){
+      serverExamTimers = data.examTimers || {};
+      if(data.serverNow) serverClockOffset = Number(data.serverNow) - Date.now();
+      renderExamTimerControl();
+      toast(`Exam started for everyone (${duration} min).`);
+    } else {
+      msgEl.innerHTML = `<div class="alert alert-error">${data.error || 'Failed to start exam.'}</div>`;
+    }
+  }catch(e){
+    msgEl.innerHTML = '<div class="alert alert-error">Connection failed.</div>';
+  }
+  if(btn){ btn.disabled = false; }
+}
+
+async function stopAdminExam(examId){
+  if(!confirm('Stop / reset this exam timer? Students who have not submitted will no longer be able to continue.')) return;
+  const msgEl = document.getElementById('examTimerMsg');
+  msgEl.innerHTML = '';
+  try{
+    const data = await apiWrite({ action:'stopExamTimer', examId, adminKey:CONFIG.adminPassword });
+    if(data.ok){
+      serverExamTimers = data.examTimers || {};
+      if(data.serverNow) serverClockOffset = Number(data.serverNow) - Date.now();
+      renderExamTimerControl();
+      toast('Exam timer stopped.');
+    } else {
+      msgEl.innerHTML = `<div class="alert alert-error">${data.error || 'Failed to stop exam.'}</div>`;
+    }
+  }catch(e){
+    msgEl.innerHTML = '<div class="alert alert-error">Connection failed.</div>';
+  }
 }
 function populateRetakeDropdowns(){
   const examSel = document.getElementById('retakeExam');

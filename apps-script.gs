@@ -99,10 +99,14 @@ function doGet(e) {
   }
 
   // ── Read actions (require admin key via ?key=) ──
-  // Student grade lookup does NOT need adminKey (student-facing)
+  // Student grade lookup & exam timers do NOT need adminKey (student-facing)
   if (action === 'getGrades') {
     const studentId = params.studentId || '';
     return jsonOut(getStudentGrades(studentId));
+  }
+
+  if (action === 'getExamTimers') {
+    return jsonOut({ ok: true, examTimers: getExamTimersMap(), serverNow: Date.now() });
   }
 
   if (key !== ADMIN_KEY) {
@@ -149,6 +153,8 @@ function handleWrite(body) {
   if (action === 'addStudent')            return jsonOut(addStudent(body));
   if (action === 'deleteStudent')         return jsonOut(deleteStudent(body));
   if (action === 'grantRetake')           return jsonOut(grantRetake(body));
+  if (action === 'startExamTimer')        return jsonOut(startExamTimer(body));
+  if (action === 'stopExamTimer')         return jsonOut(stopExamTimer(body));
   if (action === 'loginAdmin')            return jsonOut({ ok: true });
 
   return jsonOut({ error: 'Unknown action' });
@@ -373,6 +379,8 @@ function getStudentGrades(studentId) {
     submissionsByTitle,
     submissionDetails,
     retakeGrants,
+    examTimers: getExamTimersMap(),
+    serverNow: Date.now(),
   };
 }
 
@@ -723,6 +731,50 @@ function grantRetake(body) {
     }
     sheet.appendRow([target, examId, examLabel, grantedAt, now]);
     return { ok: true, grantedAt };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ───────────────────────────────────────────────────────────
+//  GLOBAL EXAM TIMERS (ScriptProperties)
+// ───────────────────────────────────────────────────────────
+function getExamTimersMap() {
+  const raw = PropertiesService.getScriptProperties().getProperty('EXAM_TIMERS');
+  if (!raw) return {};
+  try { return JSON.parse(raw); } catch(e) { return {}; }
+}
+
+function startExamTimer(body) {
+  const examId = String(body.examId || '').trim();
+  const durationMin = Math.max(1, Number(body.duration) || 30);
+  if (!examId) return { error: 'examId is required.' };
+
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(10000); } catch(e) { return { error: 'Server busy.' }; }
+  try {
+    const timers = getExamTimersMap();
+    const startedAt = Date.now();
+    const endTime = startedAt + durationMin * 60 * 1000;
+    timers[examId] = { startedAt, durationMin, endTime };
+    PropertiesService.getScriptProperties().setProperty('EXAM_TIMERS', JSON.stringify(timers));
+    return { ok: true, examTimers: timers, serverNow: startedAt };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function stopExamTimer(body) {
+  const examId = String(body.examId || '').trim();
+  if (!examId) return { error: 'examId is required.' };
+
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(10000); } catch(e) { return { error: 'Server busy.' }; }
+  try {
+    const timers = getExamTimersMap();
+    delete timers[examId];
+    PropertiesService.getScriptProperties().setProperty('EXAM_TIMERS', JSON.stringify(timers));
+    return { ok: true, examTimers: timers, serverNow: Date.now() };
   } finally {
     lock.releaseLock();
   }
