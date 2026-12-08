@@ -1463,6 +1463,7 @@ let serverExamTimers = {};
 let serverClockOffset = 0; // serverNow - Date.now()
 let liveTickInterval = null;
 let studentTimerPollInterval = null;
+let quizTimerSyncInterval = null;
 
 function getSyncedNow(){ return Date.now() + serverClockOffset; }
 function formatRemaining(ms){
@@ -1575,6 +1576,7 @@ function loginWithId(){
 
 function logout(){
   clearInterval(timerInterval);
+  clearInterval(quizTimerSyncInterval);
   teardownAntiCheat();
   currentStudent = null;
   currentExam = null;
@@ -1931,13 +1933,43 @@ function updateTimerUI(){
 
 function startTimer(){
   clearInterval(timerInterval);
+  clearInterval(quizTimerSyncInterval);
+  clearInterval(quizTimerSyncInterval);
   timeLeft=Math.max(0, Math.ceil((examEndTime - Date.now())/1000));
   updateTimerUI();
   timerInterval=setInterval(()=>{
     timeLeft=Math.max(0, Math.ceil((examEndTime - Date.now())/1000));
     updateTimerUI();
-    if(timeLeft<=0){clearInterval(timerInterval);submitQuiz(true);}
+    if(timeLeft<=0){clearInterval(timerInterval);clearInterval(quizTimerSyncInterval);submitQuiz(true);}
   },1000);
+  quizTimerSyncInterval=setInterval(async ()=>{
+    if(submitted || !currentExam) { clearInterval(quizTimerSyncInterval); return; }
+    try{
+      const res = await fetch(`${CONFIG.appsScriptUrl}?action=getExamTimers`);
+      const data = await res.json();
+      if(!data || !data.examTimers) return;
+      if(data.serverNow) serverClockOffset = Number(data.serverNow) - Date.now();
+      serverExamTimers = data.examTimers;
+      const t = serverExamTimers[currentExam.id];
+      if(!t){
+        clearInterval(timerInterval);
+  clearInterval(quizTimerSyncInterval); clearInterval(quizTimerSyncInterval);
+        toast('Exam stopped by admin.');
+        submitQuiz(true);
+        return;
+      }
+      const newEndLocal = t.endTime - serverClockOffset;
+      if(Math.abs(newEndLocal - examEndTime) > 1500){
+        const addedSec = Math.round((newEndLocal - examEndTime) / 1000);
+        examEndTime = newEndLocal;
+        saveExamState();
+        timeLeft = Math.max(0, Math.ceil((examEndTime - Date.now())/1000));
+        updateTimerUI();
+        if(addedSec > 0) toast(`+${Math.round(addedSec/60) || 1} min added by admin!`);
+        if(timeLeft <= 0){ clearInterval(timerInterval); clearInterval(quizTimerSyncInterval); submitQuiz(true); }
+      }
+    }catch(e){}
+  }, 10000);
 }
 
 function setupAntiCheat(){
@@ -1981,6 +2013,7 @@ async function submitQuiz(autoSubmit=false){
 
   submitted=true;
   clearInterval(timerInterval);
+  clearInterval(quizTimerSyncInterval);
   teardownAntiCheat();
 
   let correct=0;
@@ -2210,6 +2243,7 @@ function renderExamTimerControl(){
         <label style="font-size:12px;color:var(--text-muted);margin:0;">Duration (min):</label>
         <input type="number" id="dur-${ex.id}" value="${durVal}" min="1" max="180" style="width:74px;padding:6px 8px;font-size:13px;border:1.5px solid var(--border);border-radius:7px;background:#fff;" />
         <button class="btn btn-success btn-sm" id="startBtn-${ex.id}" onclick="startAdminExam('${ex.id}')">${isRunning?'Restart':'Start'}</button>
+        ${isRunning ? `<button class="btn btn-primary btn-sm" onclick="extendAdminExam('${ex.id}',5)">+5m</button><button class="btn btn-primary btn-sm" onclick="extendAdminExam('${ex.id}',10)">+10m</button>` : ''}
         ${t ? `<button class="btn btn-danger btn-sm" onclick="stopAdminExam('${ex.id}')">Stop</button>` : ''}
       </div>
     </div>`;
@@ -2252,6 +2286,24 @@ async function startAdminExam(examId){
     msgEl.innerHTML = '<div class="alert alert-error">Connection failed.</div>';
   }
   if(btn){ btn.disabled = false; }
+}
+
+async function extendAdminExam(examId, extraMinutes){
+  const msgEl = document.getElementById('examTimerMsg');
+  msgEl.innerHTML = '';
+  try{
+    const data = await apiWrite({ action:'extendExamTimer', examId, extraMinutes, adminKey:CONFIG.adminPassword });
+    if(data.ok){
+      serverExamTimers = data.examTimers || {};
+      if(data.serverNow) serverClockOffset = Number(data.serverNow) - Date.now();
+      renderExamTimerControl();
+      toast(`Added +${extraMinutes} min to running exam.`);
+    } else {
+      msgEl.innerHTML = `<div class="alert alert-error">${data.error || 'Failed to extend exam.'}</div>`;
+    }
+  }catch(e){
+    msgEl.innerHTML = '<div class="alert alert-error">Connection failed.</div>';
+  }
 }
 
 async function stopAdminExam(examId){

@@ -154,6 +154,7 @@ function handleWrite(body) {
   if (action === 'deleteStudent')         return jsonOut(deleteStudent(body));
   if (action === 'grantRetake')           return jsonOut(grantRetake(body));
   if (action === 'startExamTimer')        return jsonOut(startExamTimer(body));
+  if (action === 'extendExamTimer')       return jsonOut(extendExamTimer(body));
   if (action === 'stopExamTimer')         return jsonOut(stopExamTimer(body));
   if (action === 'loginAdmin')            return jsonOut({ ok: true });
 
@@ -775,6 +776,29 @@ function stopExamTimer(body) {
     delete timers[examId];
     PropertiesService.getScriptProperties().setProperty('EXAM_TIMERS', JSON.stringify(timers));
     return { ok: true, examTimers: timers, serverNow: Date.now() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function extendExamTimer(body) {
+  const examId = String(body.examId || '').trim();
+  const extraMin = Number(body.extraMinutes) || 0;
+  if (!examId || extraMin <= 0) return { error: 'examId and positive extraMinutes are required.' };
+
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(10000); } catch(e) { return { error: 'Server busy.' }; }
+  try {
+    const timers = getExamTimersMap();
+    const t = timers[examId];
+    if (!t) return { error: 'Exam timer is not active. Press Start first.' };
+    const now = Date.now();
+    const base = Math.max(now, Number(t.endTime) || now);
+    t.endTime = base + extraMin * 60 * 1000;
+    t.durationMin = (Number(t.durationMin) || 30) + extraMin;
+    timers[examId] = t;
+    PropertiesService.getScriptProperties().setProperty('EXAM_TIMERS', JSON.stringify(timers));
+    return { ok: true, examTimers: timers, serverNow: now };
   } finally {
     lock.releaseLock();
   }
