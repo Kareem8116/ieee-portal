@@ -570,6 +570,19 @@ textarea{resize:vertical;min-height:70px;}
         <div id="examTimerControlList"></div>
       </div>
       <div class="card" style="margin-bottom:16px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div>
+            <div class="card-title" style="margin-bottom:2px;">Live Exam Monitor (Entrants &amp; Progress)</div>
+            <div class="card-sub" style="margin-bottom:0;">Tracks who entered, current question, answered &amp; skipped questions</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button class="btn btn-outline btn-sm" onclick="loadExamEntries()">Refresh</button>
+            <button class="btn btn-danger btn-sm" onclick="clearAdminExamEntries()">Clear</button>
+          </div>
+        </div>
+        <div id="examEntriesList"><div style="color:var(--text-muted);font-size:13px;">Loading...</div></div>
+      </div>
+      <div class="card" style="margin-bottom:16px;">
         <div class="card-title">Exam Retake Control</div>
         <div class="card-sub">Grant 1 retake attempt for a specific student or all students</div>
         <div id="retakeMsg"></div>
@@ -2225,6 +2238,7 @@ function startExam(examId){
   }
   startTimer();
   setupAntiCheat();
+  sendExamProgress(0, true);
 }
 
 function renderQuiz(){
@@ -2261,6 +2275,46 @@ function renderQuiz(){
   updateProgress();
 }
 
+let progressSyncTimeout = null;
+let highestQuestionReached = 0;
+
+function sendExamProgress(qNum, immediate){
+  if(!currentStudent || !currentExam || submitted) return;
+  if(qNum > highestQuestionReached) highestQuestionReached = qNum;
+  const doSend = ()=>{
+    if(!currentStudent || !currentExam || submitted) return;
+    const answeredNums = [];
+    const skippedNums = [];
+    QUESTIONS.forEach((q, idx)=>{
+      const num = idx + 1;
+      if(answers[q.id] !== undefined && answers[q.id] !== null && answers[q.id] !== ''){
+        answeredNums.push(num);
+      } else if(highestQuestionReached > 0 && num < highestQuestionReached){
+        skippedNums.push(num);
+      }
+    });
+    apiWrite({
+      action: 'logExamEntry',
+      studentId: currentStudent.id,
+      studentName: currentStudent.name,
+      examId: currentExam.id,
+      examLabel: currentExam.label,
+      answeredCount: answeredNums.length,
+      totalQuestions: QUESTIONS.length,
+      lastQuestion: highestQuestionReached,
+      answeredNums: answeredNums.join(','),
+      skippedNums: skippedNums.join(',')
+    }).catch(()=>{});
+  };
+  clearTimeout(progressSyncTimeout);
+  if(immediate){
+    highestQuestionReached = qNum || 0;
+    doSend();
+  } else {
+    progressSyncTimeout = setTimeout(doSend, 2500);
+  }
+}
+
 function selectMCQ(qid,oi){
   if(submitted)return;
   answers[qid]=oi;
@@ -2269,6 +2323,8 @@ function selectMCQ(qid,oi){
   });
   updateProgress();
   saveExamState();
+  const qNum = QUESTIONS.findIndex(x=>x.id===qid) + 1;
+  sendExamProgress(qNum, false);
 }
 
 function selectTF(qid,val){
@@ -2278,6 +2334,8 @@ function selectTF(qid,val){
   document.getElementById('tf-'+qid+'-false').className='tf-btn'+(val===false?' selected':'');
   updateProgress();
   saveExamState();
+  const qNum = QUESTIONS.findIndex(x=>x.id===qid) + 1;
+  sendExamProgress(qNum, false);
 }
 
 function updateProgress(){
@@ -2375,6 +2433,7 @@ async function submitQuiz(autoSubmit=false){
   }
 
   submitted=true;
+  clearTimeout(progressSyncTimeout);
   clearInterval(timerInterval);
   clearInterval(quizTimerSyncInterval);
   teardownAntiCheat();
@@ -2570,6 +2629,7 @@ function enterAdminPanel(){
   renderExamTimerControl();
   fetchExamTimers();
   ensureLiveTick();
+  loadExamEntries();
   loadSubmissions();
   loadStudentList();
   startAutoRefresh();
@@ -2873,6 +2933,7 @@ async function loadSubmissions(){
     submissionsData = data.submissions||[];
     document.getElementById('subsLastRefresh').textContent='Updated: '+new Date().toLocaleTimeString();
     renderSubmissions();
+    if(examEntriesData.length) renderExamEntries();
   }catch(e){content.innerHTML='<div class="alert alert-error">Failed to load.</div>';}
 }
 
@@ -3343,9 +3404,88 @@ function renderGradeBook(){
   content.innerHTML = html;
 }
 
+let examEntriesData = [];
+let knownExamEntryKeys = null;
+
+async function loadExamEntries(){
+  const wrap = document.getElementById('examEntriesList');
+  if(!wrap) return;
+  try{
+    const res = await fetch(`${CONFIG.appsScriptUrl}?action=getExamEntries&key=${encodeURIComponent(CONFIG.adminPassword)}`);
+    const data = await res.json();
+    const list = Array.isArray(data.entries) ? data.entries : [];
+    if(knownExamEntryKeys === null){
+      knownExamEntryKeys = new Set(list.map(e => `${normalizeStudentId(e.studentId)}_${e.examId}`));
+    } else {
+      list.forEach(e => {
+        const k = `${normalizeStudentId(e.studentId)}_${e.examId}`;
+        if(!knownExamEntryKeys.has(k)){
+          knownExamEntryKeys.add(k);
+          toast(`🔔 ${e.name} (${e.studentId}) entered ${e.examLabel}`, 5000);
+        }
+      });
+    }
+    examEntriesData = list;
+    renderExamEntries();
+  }catch(e){}
+}
+
+function renderExamEntries(){
+  const wrap = document.getElementById('examEntriesList');
+  if(!wrap) return;
+  if(!examEntriesData || examEntriesData.length === 0){
+    wrap.innerHTML = '<div style="color:var(--text-muted);font-size:13px;">No students have entered an exam yet.</div>';
+    return;
+  }
+  const rows = examEntriesData.map(e => {
+    const normId = normalizeStudentId(e.studentId);
+    const hasSub = (submissionsData || []).some(s => normalizeStudentId(s.studentId) === normId && s.quizTitle === e.examLabel);
+    const statusBadge = hasSub
+      ? '<span class="exam-status status-submitted" style="font-size:11px;padding:2px 8px;">Submitted</span>'
+      : '<span class="exam-status status-open" style="font-size:11px;padding:2px 8px;">In Exam</span>';
+    const qReached = e.lastQuestion > 0 ? `Q${e.lastQuestion}` : 'Just entered';
+    const progress = `${e.answeredCount || 0} / ${e.totalQuestions || 30}`;
+    const ansList = e.answeredNums ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Solved: ${e.answeredNums}</div>` : '';
+    const skipText = e.skippedNums
+      ? `<span style="color:var(--danger);font-weight:600;">Q${e.skippedNums.split(',').join(', Q')}</span>`
+      : '<span style="color:var(--success);">None</span>';
+    const timeStr = e.enteredAt ? new Date(e.enteredAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'}) : '';
+    return `<tr>
+      <td><strong>${e.name}</strong><br><span style="font-size:11px;color:var(--text-muted);">${e.studentId}</span></td>
+      <td>${e.examLabel}<br><span style="font-size:11px;color:var(--text-muted);">${timeStr}</span></td>
+      <td>${statusBadge}</td>
+      <td><strong>${qReached}</strong></td>
+      <td><strong>${progress}</strong>${ansList}</td>
+      <td>${skipText}</td>
+    </tr>`;
+  }).join('');
+  wrap.innerHTML = `<div class="table-wrap"><table class="subs-table">
+    <thead><tr><th>Student</th><th>Exam / Time</th><th>Status</th><th>Reached</th><th>Answered</th><th>Skipped (before reached)</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>`;
+}
+
+async function clearAdminExamEntries(){
+  if(!confirm('Clear the live exam entrants log?')) return;
+  try{
+    const data = await apiWrite({ action:'clearExamEntries', adminKey:CONFIG.adminPassword });
+    if(data.ok){
+      examEntriesData = [];
+      knownExamEntryKeys = new Set();
+      renderExamEntries();
+      toast('Live monitor cleared.');
+    }
+  }catch(e){ toast('Failed to clear.'); }
+}
+
 function startAutoRefresh(){
   clearInterval(autoRefreshInterval);
-  autoRefreshInterval=setInterval(()=>{if(document.getElementById('tab-submissions').classList.contains('active'))loadSubmissions();},10000);
+  autoRefreshInterval=setInterval(()=>{
+    if(document.getElementById('tab-submissions').classList.contains('active')){
+      loadSubmissions();
+      loadExamEntries();
+    }
+  }, 8000);
 }
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

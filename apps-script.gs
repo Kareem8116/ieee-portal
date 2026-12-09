@@ -125,6 +125,10 @@ function doGet(e) {
     return jsonOut(getAllGrades());
   }
 
+  if (action === 'getExamEntries') {
+    return jsonOut({ ok: true, entries: getExamEntriesList() });
+  }
+
   return jsonOut({ error: 'Unknown action' });
 }
 
@@ -135,8 +139,9 @@ function handleWrite(body) {
   const action   = body.action   || '';
   const adminKey = body.adminKey || '';
 
-  // submitQuiz does NOT need adminKey (student-facing)
-  if (action === 'submitQuiz') return jsonOut(submitQuiz(body));
+  // submitQuiz & logExamEntry do NOT need adminKey (student-facing)
+  if (action === 'submitQuiz')   return jsonOut(submitQuiz(body));
+  if (action === 'logExamEntry') return jsonOut(logExamEntry(body));
 
   // loginStudent does NOT need adminKey
   if (action === 'loginStudent') return jsonOut(verifyStudent(body));
@@ -156,6 +161,7 @@ function handleWrite(body) {
   if (action === 'startExamTimer')        return jsonOut(startExamTimer(body));
   if (action === 'extendExamTimer')       return jsonOut(extendExamTimer(body));
   if (action === 'stopExamTimer')         return jsonOut(stopExamTimer(body));
+  if (action === 'clearExamEntries')      return jsonOut(clearExamEntries());
   if (action === 'loginAdmin')            return jsonOut({ ok: true });
 
   return jsonOut({ error: 'Unknown action' });
@@ -799,6 +805,70 @@ function extendExamTimer(body) {
     timers[examId] = t;
     PropertiesService.getScriptProperties().setProperty('EXAM_TIMERS', JSON.stringify(timers));
     return { ok: true, examTimers: timers, serverNow: now };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ───────────────────────────────────────────────────────────
+//  LIVE EXAM ENTRIES (Who entered the exam)
+// ───────────────────────────────────────────────────────────
+function getExamEntriesList() {
+  const raw = PropertiesService.getScriptProperties().getProperty('EXAM_ENTRIES');
+  if (!raw) return [];
+  try {
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch(e) { return []; }
+}
+
+function logExamEntry(body) {
+  const studentId = String(body.studentId || '').trim();
+  const studentName = String(body.studentName || '').trim();
+  const examId = String(body.examId || '').trim();
+  const examLabel = String(body.examLabel || '').trim();
+  if (!studentId || !examId) return { error: 'studentId and examId required.' };
+
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(10000); } catch(e) { return { error: 'Server busy.' }; }
+  try {
+    const entries = getExamEntriesList();
+    const normId = normalizeStudentId(studentId);
+    const now = Date.now();
+    const existingIdx = entries.findIndex(e => normalizeStudentId(e.studentId) === normId && e.examId === examId);
+    const prevEnteredAt = existingIdx >= 0 && entries[existingIdx].enteredAt ? entries[existingIdx].enteredAt : now;
+    const item = {
+      studentId,
+      name: studentName || studentId,
+      examId,
+      examLabel: examLabel || examId,
+      enteredAt: prevEnteredAt,
+      updatedAt: now,
+      answeredCount: Number(body.answeredCount) || 0,
+      totalQuestions: Number(body.totalQuestions) || 0,
+      lastQuestion: Number(body.lastQuestion) || 0,
+      answeredNums: String(body.answeredNums || ''),
+      skippedNums: String(body.skippedNums || ''),
+    };
+    if (existingIdx >= 0) {
+      entries[existingIdx] = item;
+    } else {
+      entries.unshift(item);
+    }
+    if (entries.length > 200) entries.length = 200;
+    PropertiesService.getScriptProperties().setProperty('EXAM_ENTRIES', JSON.stringify(entries));
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function clearExamEntries() {
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(10000); } catch(e) { return { error: 'Server busy.' }; }
+  try {
+    PropertiesService.getScriptProperties().deleteProperty('EXAM_ENTRIES');
+    return { ok: true };
   } finally {
     lock.releaseLock();
   }
