@@ -709,8 +709,9 @@ const CONFIG = {
 
   // Available exams shown in dashboard
   exams: [
-    { id:'vlans-rstp-quiz-1', label:'VLANs & RSTP Quiz', duration:30, maxGrade:30, open:true, showAnswers:true },
-    { id:'switching-quiz-1',  label:'Switching Quiz 1',  duration:30, maxGrade:30, open:false, showAnswers:true },
+    { id:'last-quiz-vlans-rstp', label:'LAST QUIZ (VLANs , RSTP )', duration:30, maxGrade:30, open:true, showAnswers:true },
+    { id:'vlans-rstp-quiz-1',    label:'VLANs & RSTP Quiz',          duration:30, maxGrade:30, open:false, showAnswers:true },
+    { id:'switching-quiz-1',     label:'Switching Quiz 1',           duration:30, maxGrade:30, open:false, showAnswers:true },
   ],
 };
 
@@ -1431,6 +1432,368 @@ const QUESTIONS_BY_EXAM = {
         3:'Nonegotiate disables DTP negotiation completely.'
       },
       explanation:'Dynamic Auto — Dynamic Auto is passive; Desirable actively tries to form a trunk.'
+    }
+  ],
+  'last-quiz-vlans-rstp': [
+    {
+      id:1, type:'mcq',
+      text:'Which command makes a port a static access port?',
+      options:['switchport access mode','switchport mode access','switchport mode static','switchport port-type access'],
+      correct:1,
+      wrongReasons:{
+        0:'The correct IOS syntax puts "mode" before "access" (switchport mode access).',
+        2:'"switchport mode static" is not a valid Cisco IOS command.',
+        3:'"port-type" is not used in standard Cisco IOS switchport mode configuration.'
+      },
+      explanation:'switchport mode access — switchport mode access sets the port to static access mode.'
+    },
+    {
+      id:2, type:'mcq',
+      text:'You want to harden an unused port. Which sequence is correct?',
+      options:['shutdown, then switchport nonegotiate, then switchport mode access','switchport nonegotiate, then switchport mode access, then shutdown','switchport mode trunk, then switchport nonegotiate, then shutdown','switchport mode access, then switchport nonegotiate, then shutdown'],
+      correct:3,
+      wrongReasons:{
+        0:'switchport nonegotiate is rejected if run while the port is still in dynamic mode (before switchport mode access).',
+        1:'Running switchport nonegotiate before setting a static mode (access/trunk) will fail on a dynamic port.',
+        2:'Unused user ports must be placed in static access mode, not trunk mode.'
+      },
+      explanation:'switchport mode access, then switchport nonegotiate, then shutdown — Set a static mode first, then nonegotiate (it is rejected on a dynamic port), then shut the port down until needed.'
+    },
+    {
+      id:3, type:'mcq',
+      text:'Which command enables RSTP on the switch?',
+      options:['spanning-tree mode rapid-pvst','spanning-tree mode rstp-pvst','spanning-tree rapid-pvst enable','spanning-tree portfast rapid'],
+      correct:0,
+      wrongReasons:{
+        1:'Cisco IOS uses "rapid-pvst", not "rstp-pvst".',
+        2:'"spanning-tree rapid-pvst enable" is not a valid IOS command.',
+        3:'PortFast is separate from enabling RSTP globally.'
+      },
+      explanation:'spanning-tree mode rapid-pvst — RSTP is enabled with spanning-tree mode rapid-pvst in global config.'
+    },
+    {
+      id:4, type:'mcq',
+      text:'Which command lets you check whether vlan.dat exists in flash?',
+      options:['show vlan brief','show running-config','show flash:','show interface trunk'],
+      correct:2,
+      wrongReasons:{
+        0:'show vlan brief displays the VLANs and ports, not the files stored in flash memory.',
+        1:'show running-config does not list flash filesystem files like vlan.dat.',
+        3:'show interface trunk shows trunk link status and VLANs, not flash files.'
+      },
+      explanation:'show flash: — show flash: lists the files in flash, including vlan.dat.'
+    },
+    {
+      id:5, type:'mcq',
+      text:'SW1\'s port is set to switchport mode dynamic desirable. On which setting for SW2\'s port will a trunk NOT form?',
+      options:['switchport mode dynamic auto','switchport mode trunk','switchport mode dynamic desirable','switchport mode access'],
+      correct:3,
+      wrongReasons:{
+        0:'Dynamic Desirable + Dynamic Auto forms a trunk.',
+        1:'Dynamic Desirable + Static Trunk forms a trunk.',
+        2:'Dynamic Desirable + Dynamic Desirable forms a trunk.'
+      },
+      explanation:'switchport mode access — Desirable forms a trunk with Auto, Trunk or Desirable, but never with a static access port.'
+    },
+    {
+      id:6, type:'mcq',
+      text:'Which global command turns on PortFast for every access port?',
+      options:['spanning-tree portfast access','spanning-tree portfast default','switchport portfast default','spanning-tree mode portfast'],
+      correct:1,
+      wrongReasons:{
+        0:'The global keyword is "default", not "access".',
+        2:'PortFast is configured under "spanning-tree", not "switchport".',
+        3:'"spanning-tree mode" sets the STP mode (e.g., rapid-pvst), not PortFast.'
+      },
+      explanation:'spanning-tree portfast default — spanning-tree portfast default enables PortFast on all access ports.'
+    },
+    {
+      id:7, type:'mcq',
+      text:'Which command makes a port a static trunk?',
+      options:['switchport mode trunk','switchport trunk enable','switchport mode multi-vlan','switchport trunk on'],
+      correct:0,
+      wrongReasons:{
+        1:'"switchport trunk enable" is not a valid IOS command.',
+        2:'"multi-vlan" is not a valid switchport mode.',
+        3:'"switchport trunk on" is not valid IOS syntax.'
+      },
+      explanation:'switchport mode trunk — switchport mode trunk sets the port to static trunk mode.'
+    },
+    {
+      id:8, type:'mcq',
+      text:'Which sequence fully wipes the VLAN database and the configuration for a factory reset?',
+      options:['erase startup-config, then reload','delete startup-config, then erase vlan.dat, then reload','delete flash:vlan.dat, then erase startup-config, then reload','erase flash:vlan.dat, then delete startup-config, then reload'],
+      correct:2,
+      wrongReasons:{
+        0:'Erasing startup-config alone leaves flash:vlan.dat intact, so VLANs survive reload.',
+        1:'IOS uses "delete" for files in flash (flash:vlan.dat) and "erase" for startup-config.',
+        3:'"erase" is for NVRAM startup-config, while "delete" is used for flash:vlan.dat.'
+      },
+      explanation:'delete flash:vlan.dat, then erase startup-config, then reload — VLANs live in flash:vlan.dat, so it must be deleted along with startup-config.'
+    },
+    {
+      id:9, type:'mcq',
+      text:'Which command makes a port actively ask its neighbor to form a trunk through DTP?',
+      options:['switchport mode dynamic auto','switchport mode dynamic desirable','switchport mode access','switchport nonegotiate'],
+      correct:1,
+      wrongReasons:{
+        0:'Dynamic Auto is passive and only waits for the neighbor to initiate.',
+        2:'Static Access forces the port into access mode and does not ask to trunk.',
+        3:'nonegotiate disables DTP frames completely.'
+      },
+      explanation:'switchport mode dynamic desirable — Dynamic Desirable actively sends DTP requests; Dynamic Auto only waits.'
+    },
+    {
+      id:10, type:'mcq',
+      text:'Which command puts an access port into VLAN 20?',
+      options:['switchport vlan 20','switchport mode vlan 20','switchport access vlan 20','switchport trunk vlan 20'],
+      correct:2,
+      wrongReasons:{
+        0:'Missing the "access" keyword before "vlan 20".',
+        1:'"switchport mode" sets access/trunk/dynamic mode, not the VLAN ID.',
+        3:'"switchport trunk vlan 20" is not valid syntax.'
+      },
+      explanation:'switchport access vlan 20 — switchport access vlan 20 assigns the access port to VLAN 20.'
+    },
+    {
+      id:11, type:'mcq',
+      text:'Which is a benefit of using VLANs?',
+      options:['Higher cable speed','No need for IP addresses','Smaller broadcast domains','Automatic loop prevention'],
+      correct:2,
+      wrongReasons:{
+        0:'VLANs are logical Layer 2 segmentation and do not change physical cable speed.',
+        1:'Devices still need IP addresses (and a Layer 3 router/SVI to communicate across VLANs).',
+        3:'Loop prevention is handled by STP/RSTP, not VLANs.'
+      },
+      explanation:'Smaller broadcast domains — VLANs split one switch into several broadcast domains, which reduces broadcast traffic.'
+    },
+    {
+      id:12, type:'mcq',
+      text:'SW1 is a static Trunk and SW2 is Dynamic Auto. What is the result?',
+      options:['Trunk','Access','Limited Connectivity','The ports shut down'],
+      correct:0,
+      wrongReasons:{
+        1:'Static Trunk actively sends DTP frames (unless nonegotiate is set) and Dynamic Auto accepts, so it becomes a Trunk.',
+        2:'There is no mode mismatch because Dynamic Auto adapts to the static Trunk.',
+        3:'Valid DTP trunk negotiation keeps the ports up.'
+      },
+      explanation:'Trunk — The trunk side sends DTP frames and Auto agrees, so a trunk forms.'
+    },
+    {
+      id:13, type:'mcq',
+      text:'Which port type connects a PC or a printer?',
+      options:['Trunk','ISL','Native','Access'],
+      correct:3,
+      wrongReasons:{
+        0:'Trunk ports connect switches (or routers/servers needing multiple VLANs), not normal PCs/printers.',
+        1:'ISL is a deprecated trunking encapsulation protocol, not a port type for PCs.',
+        2:'Native VLAN is a property on a trunk port, not the port type used for end devices.'
+      },
+      explanation:'Access — An access port carries a single VLAN and is used for end devices.'
+    },
+    {
+      id:14, type:'mcq',
+      text:'Why does erasing startup-config not remove the VLANs?',
+      options:['They are kept in running-config only','They are stored in flash:vlan.dat','They are kept in the CAM table','They are stored in the MAC address table'],
+      correct:1,
+      wrongReasons:{
+        0:'If they were only in running-config (RAM), they would vanish on reload; instead they persist in flash:vlan.dat.',
+        2:'The CAM table stores learned MAC-to-port mappings dynamically, not VLAN definitions.',
+        3:'The MAC address table (CAM table) does not store the switch\'s VLAN database.'
+      },
+      explanation:'They are stored in flash:vlan.dat — VLANs are stored in flash:vlan.dat, not in startup-config.'
+    },
+    {
+      id:15, type:'mcq',
+      text:'Which VLAN ID range is the normal range?',
+      options:['2 - 1001','1002 - 1005','1006 - 4094','0 - 1000'],
+      correct:0,
+      wrongReasons:{
+        1:'1002 - 1005 are legacy reserved VLANs for Token Ring/FDDI.',
+        2:'1006 - 4094 is the Extended VLAN range.',
+        3:'VLAN 0 is reserved (not usable), and normal user VLANs go up to 1001.'
+      },
+      explanation:'2 - 1001 — Normal is 2-1001; 1002-1005 is reserved; 1006-4094 is extended.'
+    },
+    {
+      id:16, type:'mcq',
+      text:'A Native VLAN mismatch exists on a trunk. Which symptoms appear?',
+      options:['The trunk shuts down and VLAN 1 is deleted','STP elects a new Root Bridge and PortFast turns off','CDP warnings on the console and frames leaking between VLANs','DTP switches the port to Access and clears the CAM table'],
+      correct:2,
+      wrongReasons:{
+        0:'A native VLAN mismatch does not shut down the trunk or delete VLAN 1.',
+        1:'It does not turn off PortFast or force a Root Bridge election.',
+        3:'DTP does not revert a trunk to Access mode because of a native VLAN mismatch.'
+      },
+      explanation:'CDP warnings on the console and frames leaking between VLANs — A mismatch triggers CDP native VLAN warnings and untagged frames can leak into another VLAN.'
+    },
+    {
+      id:17, type:'mcq',
+      text:'A PC takes a long time to get an IP address from DHCP after being plugged in. Which feature helps?',
+      options:['ISL','DTP','Native VLAN','PortFast'],
+      correct:3,
+      wrongReasons:{
+        0:'ISL is a trunk encapsulation protocol and does not speed up STP port convergence.',
+        1:'DTP negotiates trunks between switches, not DHCP/STP wait times on access ports.',
+        2:'Native VLAN controls untagged trunk traffic, not STP forwarding delay.'
+      },
+      explanation:'PortFast — PortFast moves an access port to forwarding immediately, skipping the STP delay.'
+    },
+    {
+      id:18, type:'mcq',
+      text:'What does RSTP stand for?',
+      options:['Redundant Switch Trunking Protocol','Rapid Spanning Tree Protocol','Remote Switch Tagging Protocol','Routed Spanning Tree Protocol'],
+      correct:1,
+      wrongReasons:{
+        0:'RSTP is about Spanning Tree loop prevention, not Switch Trunking.',
+        2:'It is not a tagging protocol.',
+        3:'It operates at Layer 2 Spanning Tree, not Routed Spanning Tree.'
+      },
+      explanation:'Rapid Spanning Tree Protocol — RSTP is the Rapid Spanning Tree Protocol (802.1w).'
+    },
+    {
+      id:19, type:'mcq',
+      text:'Which pair of modes forms a trunk?',
+      options:['Dynamic Auto and Dynamic Auto','Dynamic Auto and Access','Dynamic Auto and Dynamic Desirable','Access and Dynamic Desirable'],
+      correct:2,
+      wrongReasons:{
+        0:'Auto + Auto are both passive and remain Access.',
+        1:'Access forces the link to stay Access.',
+        3:'A static Access port refuses trunking even against Dynamic Desirable.'
+      },
+      explanation:'Dynamic Auto and Dynamic Desirable — Desirable actively asks and Auto accepts, so a trunk forms.'
+    },
+    {
+      id:20, type:'mcq',
+      text:'Why is switchport nonegotiate rejected on a port that is still in its default dynamic mode?',
+      options:['It needs a static mode (access or trunk) first','It only works on trunk uplinks','The port must be shut down first','The VLAN must be created first'],
+      correct:0,
+      wrongReasons:{
+        1:'nonegotiate works on static access ports too (to harden them against rogue trunks), not only trunks.',
+        2:'Shutting down the port does not allow nonegotiate while the port is still dynamic.',
+        3:'Creating a VLAN is unrelated to DTP nonegotiate validation.'
+      },
+      explanation:'It needs a static mode (access or trunk) first — Set mode access or mode trunk first, then add nonegotiate.'
+    },
+    {
+      id:21, type:'mcq',
+      text:'Which STP version gives faster convergence?',
+      options:['STP 802.1D','ISL','DTP','RSTP 802.1w'],
+      correct:3,
+      wrongReasons:{
+        0:'Classic STP 802.1D takes ~30–50 seconds to converge, much slower than RSTP.',
+        1:'ISL is a trunk encapsulation protocol, not an STP version.',
+        2:'DTP is a trunk negotiation protocol, not an STP version.'
+      },
+      explanation:'RSTP 802.1w — RSTP reduces failover from about 50 seconds to under a second.'
+    },
+    {
+      id:22, type:'mcq',
+      text:'VLAN 10 is named IT on SW1 and Staff on SW2. How do the switches treat it?',
+      options:['As two different VLANs','As the same VLAN, because matching is by ID','The trunk goes down','SW2 renames it automatically'],
+      correct:1,
+      wrongReasons:{
+        0:'802.1Q tags carry only the numeric VLAN ID (10), not the local text name.',
+        2:'Different local VLAN names do not bring down a trunk.',
+        3:'Without VTP, switches do not rename each other\'s local VLAN names.'
+      },
+      explanation:'As the same VLAN, because matching is by ID — The name is only a label; switches match VLANs strictly by ID.'
+    },
+    {
+      id:23, type:'mcq',
+      text:'Which mode actively tries to form a trunk through DTP?',
+      options:['Dynamic Desirable','Dynamic Auto','Static Access','Nonegotiate'],
+      correct:0,
+      wrongReasons:{
+        1:'Dynamic Auto is passive and waits for the peer.',
+        2:'Static Access prevents trunking.',
+        3:'Nonegotiate stops DTP negotiation.'
+      },
+      explanation:'Dynamic Desirable — Desirable actively asks; Auto is passive.'
+    },
+    {
+      id:24, type:'mcq',
+      text:'What is the risk of enabling PortFast on a port connected to another switch?',
+      options:['The VLANs are deleted','The Native VLAN changes','The port forwards immediately, so a loop can form','DTP is disabled on the whole switch'],
+      correct:2,
+      wrongReasons:{
+        0:'PortFast never deletes VLANs.',
+        1:'PortFast does not alter the Native VLAN.',
+        3:'PortFast does not disable DTP.'
+      },
+      explanation:'The port forwards immediately, so a loop can form — PortFast skips the STP delay, so connecting another switch can create a loop.'
+    },
+    {
+      id:25, type:'mcq',
+      text:'A PC in VLAN 10 sends a broadcast. Where is it flooded?',
+      options:['To every port on the switch','To VLAN 20 only','It is dropped by the switch','Only to ports in VLAN 10'],
+      correct:3,
+      wrongReasons:{
+        0:'VLANs isolate broadcasts; ports in other VLANs do not receive VLAN 10 broadcasts.',
+        1:'VLAN 20 is a separate broadcast domain and is isolated from VLAN 10.',
+        2:'Switches flood broadcasts within the same VLAN rather than dropping them.'
+      },
+      explanation:'Only to ports in VLAN 10 — A VLAN is a broadcast domain, so the broadcast stays inside VLAN 10.'
+    },
+    {
+      id:26, type:'mcq',
+      text:'Can VLAN 1 be deleted?',
+      options:['Yes, with no vlan 1','No, it cannot be deleted','Yes, after a reload','Only on trunk ports'],
+      correct:1,
+      wrongReasons:{
+        0:'Cisco IOS blocks deleting VLAN 1 ("Default VLAN 1 may not be deleted").',
+        2:'VLAN 1 is built-in from the factory and persists across reloads.',
+        3:'VLAN 1 cannot be deleted anywhere on the switch.'
+      },
+      explanation:'No, it cannot be deleted — VLAN 1 is the factory default VLAN and cannot be deleted.'
+    },
+    {
+      id:27, type:'mcq',
+      text:'SW1 is Dynamic Auto and SW2 is static Access. What is the result?',
+      options:['Access','Trunk','Limited Connectivity','The ports shut down'],
+      correct:0,
+      wrongReasons:{
+        1:'A static Access port never forms a trunk.',
+        2:'Because SW1 is Dynamic Auto, it adapts cleanly to SW2\'s static Access mode with no mismatch.',
+        3:'The ports remain up in Access mode.'
+      },
+      explanation:'Access — The access side never trunks, so Auto stays Access.'
+    },
+    {
+      id:28, type:'mcq',
+      text:'PC2 and PC4 are both in VLAN 2 on different switches but cannot ping each other, and both access ports are correct. What is the likely cause?',
+      options:['The Native VLAN is VLAN 1','PortFast is disabled','RSTP is enabled','No trunk link carries VLAN 2 between the switches'],
+      correct:3,
+      wrongReasons:{
+        0:'Native VLAN 1 is the normal default and does not block VLAN 2 tagged traffic across a properly configured trunk.',
+        1:'Disabling PortFast only adds initial STP delay (~30s), not permanent ping failure.',
+        2:'RSTP prevents loops and allows traffic normally.'
+      },
+      explanation:'No trunk link carries VLAN 2 between the switches — Without a trunk, VLAN 2 traffic cannot cross between the switches.'
+    },
+    {
+      id:29, type:'mcq',
+      text:'How many VLANs can a trunk port carry?',
+      options:['Only one','Only two','Multiple VLANs','Only the Native VLAN'],
+      correct:2,
+      wrongReasons:{
+        0:'Carrying only one VLAN is an access port, not a trunk.',
+        1:'Trunks are not limited to two VLANs.',
+        3:'A trunk carries all allowed tagged VLANs in addition to the Native VLAN.'
+      },
+      explanation:'Multiple VLANs — A trunk carries multiple VLANs over one link.'
+    },
+    {
+      id:30, type:'mcq',
+      text:'SW1 is Dynamic Desirable and SW2 is static Trunk. What is the result?',
+      options:['Access','Trunk','Limited Connectivity','The ports shut down'],
+      correct:1,
+      wrongReasons:{
+        0:'SW2 is a static Trunk and SW1 actively wants to trunk, so it will not stay Access.',
+        2:'Both sides operate as Trunk cleanly without a mismatch.',
+        3:'Valid trunk negotiation keeps the ports up.'
+      },
+      explanation:'Trunk — Desirable negotiates with a trunk port and a trunk forms.'
     }
   ]
 };
