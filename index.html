@@ -3413,6 +3413,10 @@ async function loadExamEntries(){
   try{
     const res = await fetch(`${CONFIG.appsScriptUrl}?action=getExamEntries&key=${encodeURIComponent(CONFIG.adminPassword)}`);
     const data = await res.json();
+    if(data.error){
+      wrap.innerHTML = `<div class="alert alert-error">${data.error} — تأكد من عمل New Deployment لأحدث كود Apps Script وإرسال الرابط.</div>`;
+      return;
+    }
     const list = Array.isArray(data.entries) ? data.entries : [];
     if(knownExamEntryKeys === null){
       knownExamEntryKeys = new Set(list.map(e => `${normalizeStudentId(e.studentId)}_${e.examId}`));
@@ -3485,7 +3489,7 @@ function startAutoRefresh(){
       loadSubmissions();
       loadExamEntries();
     }
-  }, 8000);
+  }, 12000);
 }
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
