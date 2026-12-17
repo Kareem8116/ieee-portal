@@ -111,11 +111,7 @@ function getShowAnswers(examId) {
   return ex ? !!ex.showAnswers : false;
 }
 
-// ── student passwords: SHA-256 hash stored in Students!Password ──
-function hashPassword(pw) {
-  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(pw), Utilities.Charset.UTF_8);
-  return bytes.map(function(b) { const v = b < 0 ? b + 256 : b; return ('0' + v.toString(16)).slice(-2); }).join('');
-}
+
 
 function findStudentRow(studentId) {
   const sheet = getSheet('Students');
@@ -130,61 +126,23 @@ function findStudentRow(studentId) {
   return null;
 }
 
+
+
+
+
+
+
+
 function verifyStudent(body) {
   const studentId = String(body.studentId || '').trim();
   if (!studentId) return { error: 'Student ID is required.' };
   const found = findStudentRow(studentId);
   if (!found) return { error: 'Invalid ID.' };
   const h = found.headers, row = found.row;
-  const stored = h['Password'] !== undefined ? String(row[h['Password']] || '') : '';
   const id = String(row[h['ID']] || '').trim();
   const name = String(row[h['Name']] || '').trim();
-  // No password set yet (migration): first login lets the student create one.
-  if (!stored) return { ok: true, mustSetPassword: true, id: id, name: name };
-  const password = String(body.password || '');
-  if (!password) return { error: 'Password is required.' };
-  if (hashPassword(password) !== stored) return { error: 'Incorrect password.' };
   return { ok: true, id: id, name: name };
 }
-
-function setStudentPassword(body) {
-  const studentId = String(body.studentId || '').trim();
-  const newPassword = String(body.newPassword || '');
-  if (!studentId || newPassword.length < 4) return { error: 'Password must be at least 4 characters.' };
-  const found = findStudentRow(studentId);
-  if (!found) return { error: 'Student not found.' };
-  const h = found.headers;
-  const stored = h['Password'] !== undefined ? String(found.row[h['Password']] || '') : '';
-  if (stored) {
-    if (!body.oldPassword || hashPassword(String(body.oldPassword)) !== stored) {
-      return { error: 'Current password is incorrect.' };
-    }
-  }
-  const lock = LockService.getScriptLock();
-  try { lock.waitLock(10000); } catch (e) { return { error: 'Server busy.' }; }
-  try {
-    found.sheet.getRange(found.rowNum, h['Password'] + 1).setValue(hashPassword(newPassword));
-    return { ok: true };
-  } finally { lock.releaseLock(); }
-}
-
-function resetStudentPassword(body) {
-  const studentId = String(body.studentId || '').trim();
-  const newPassword = String(body.newPassword || '');
-  const found = findStudentRow(studentId);
-  if (!found) return { error: 'Student not found.' };
-  const h = found.headers;
-  if (h['Password'] === undefined) return { error: 'Password column missing. Run setupSheets() first.' };
-  const lock = LockService.getScriptLock();
-  try { lock.waitLock(10000); } catch (e) { return { error: 'Server busy.' }; }
-  try {
-    // Empty new password clears it: the student sets one on next login.
-    found.sheet.getRange(found.rowNum, h['Password'] + 1)
-      .setValue(newPassword ? hashPassword(newPassword) : '');
-    return { ok: true };
-  } finally { lock.releaseLock(); }
-}
-
 
 // Pre-seeded student roster (21 students)
 const STUDENT_ROSTER = [
@@ -223,7 +181,7 @@ function setupSheets() {
     studentsSheet = ss.insertSheet('Students');
   }
   if (studentsSheet.getLastRow() === 0) {
-    studentsSheet.appendRow(['ID', 'Name', 'Email', 'Password']);
+    studentsSheet.appendRow(['ID', 'Name', 'Email']);
     studentsSheet.getRange(1, 1, 1, 3).setFontWeight('bold')
       .setBackground('#003865').setFontColor('#ffffff');
   }
@@ -231,18 +189,10 @@ function setupSheets() {
   // Seed roster if sheet is empty (only header row)
   if (studentsSheet.getLastRow() <= 1) {
     STUDENT_ROSTER.forEach(s => {
-      studentsSheet.appendRow([s.id, s.name, s.email || '', '']);
+      studentsSheet.appendRow([s.id, s.name, s.email || '']);
     });
   }
 
-  // Ensure the Password column exists on sheets created before this update
-  if (studentsSheet.getLastRow() >= 1) {
-    const _hh = getHeaders(studentsSheet);
-    if (_hh['Password'] === undefined) {
-      studentsSheet.getRange(1, 4).setValue('Password')
-        .setFontWeight('bold').setBackground('#003865').setFontColor('#ffffff');
-    }
-  }
 
   // ── Grades sheet ──
   let gradesSheet = ss.getSheetByName('Grades');
@@ -348,9 +298,6 @@ function handleWrite(body) {
   // loginStudent does NOT need adminKey
   if (action === 'loginStudent') return jsonOut(verifyStudent(body));
 
-  // Students set their own password (only when none is set, or with the old one)
-  if (action === 'setStudentPassword') return jsonOut(setStudentPassword(body));
-
   // All other writes need adminKey
   if (adminKey !== getAdminKey() || !getAdminKey()) {
     return jsonOut({ error: 'Unauthorized' });
@@ -367,7 +314,6 @@ function handleWrite(body) {
   if (action === 'extendExamTimer')       return jsonOut(extendExamTimer(body));
   if (action === 'stopExamTimer')         return jsonOut(stopExamTimer(body));
   if (action === 'clearExamEntries')      return jsonOut(clearExamEntries());
-  if (action === 'resetStudentPassword') return jsonOut(resetStudentPassword(body));
   if (action === 'setShowAnswers') {
     const map = getShowAnswersMap();
     map[String(body.examId || '')] = !!body.value;
@@ -951,7 +897,6 @@ function deleteStudent(body) {
 // ───────────────────────────────────────────────────────────
 function addStudent(body) {
   const { studentId, name, email } = body;
-  const password = body.password || '';
   if (!studentId || !name) return { error: 'ID and Name are required.' };
 
   const sheet = getSheet('Students');
@@ -969,7 +914,7 @@ function addStudent(body) {
   const lock = LockService.getScriptLock();
   try { lock.waitLock(10000); } catch(e) { return { error: 'Server busy.' }; }
   try {
-    sheet.appendRow([studentId, name, email || '', password ? hashPassword(password) : '']);
+    sheet.appendRow([studentId, name, email || '']);
     return { ok: true };
   } finally {
     lock.releaseLock();
