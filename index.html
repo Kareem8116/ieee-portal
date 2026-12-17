@@ -394,25 +394,7 @@ textarea{resize:vertical;min-height:70px;}
                inputmode="numeric" autocomplete="off"
                onkeydown="if(event.key==='Enter')loginWithId()"/>
       </div>
-      <div class="form-group">
-        <label>Password</label>
-        <input type="password" id="loginPassword" placeholder="Enter your password"
-               autocomplete="current-password"
-               onkeydown="if(event.key==='Enter')loginWithId()"/>
-      </div>
-      <div id="setPasswordBox" style="display:none;margin-top:4px;">
-        <div class="alert alert-info" style="margin-bottom:12px;">First login: create a password for your account (at least 4 characters). You will use it next time.</div>
-        <div class="form-group">
-          <label>New password</label>
-          <input type="password" id="newStudentPassword" placeholder="Create a password" autocomplete="new-password"/>
-        </div>
-        <div class="form-group">
-          <label>Confirm new password</label>
-          <input type="password" id="newStudentPassword2" placeholder="Repeat the password" autocomplete="new-password"/>
-        </div>
-        <button class="btn btn-success btn-full" onclick="setMyPassword()">Create Password &amp; Login</button>
-      </div>
-      <button class="btn btn-primary btn-full" id="loginBtn" onclick="loginWithId()">Login</button>
+      <button class="btn btn-primary btn-full" onclick="loginWithId()">Login</button>
     </div>
   </div>
 </div>
@@ -642,7 +624,6 @@ textarea{resize:vertical;min-height:70px;}
         <div id="addStudentMsg"></div>
         <div class="form-group"><label>Student Name</label><input type="text" id="newStudentName" placeholder="Full name"/></div>
         <div class="form-group"><label>Student ID</label><input type="text" id="newStudentId" placeholder="Student ID" inputmode="numeric"/></div>
-        <div class="form-group"><label>Password (optional — student sets one on first login if left empty)</label><input type="text" id="newStudentPasswordAdmin" placeholder="Initial password (optional)" autocomplete="off"/></div>
         <button class="btn btn-primary" onclick="addStudent()">Add Student</button>
       </div>
       <div class="refresh-row">
@@ -872,15 +853,10 @@ async function fetchAdminRoster(){
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    LOGIN
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-let pendingStudentId = '';
-let pendingStudentName = '';
-
 async function loginWithId(){
   const id = document.getElementById('loginId').value.trim();
-  const pw = document.getElementById('loginPassword').value;
   const errEl = document.getElementById('loginError');
   errEl.innerHTML = '';
-  document.getElementById('setPasswordBox').style.display = 'none';
 
   if(!id){
     errEl.innerHTML='<div class="alert alert-error">Please enter your Student ID.</div>';
@@ -890,7 +866,7 @@ async function loginWithId(){
   errEl.innerHTML='<div class="alert alert-info">Checking…</div>';
   let data = null;
   try{
-    data = await apiWrite({ action:'loginStudent', studentId:id, password:pw });
+    data = await apiWrite({ action:'loginStudent', studentId:id });
   }catch(e){
     errEl.innerHTML='<div class="alert alert-error">Connection failed. Try again.</div>';
     return;
@@ -900,55 +876,15 @@ async function loginWithId(){
     return;
   }
   errEl.innerHTML='';
-  if(data.mustSetPassword){
-    pendingStudentId = data.id;
-    pendingStudentName = data.name;
-    document.getElementById('setPasswordBox').style.display = 'block';
-    document.getElementById('loginBtn').style.display = 'none';
-    document.getElementById('newStudentPassword').focus();
-    return;
-  }
 
   currentStudent = { id: data.id, name: data.name };
   try{ sessionStorage.setItem('ieee_student', JSON.stringify(currentStudent)); }catch(e){}
-  document.getElementById('loginPassword').value = '';
   loadDashboard();
 }
 
-async function setMyPassword(){
-  const p1 = document.getElementById('newStudentPassword').value;
-  const p2 = document.getElementById('newStudentPassword2').value;
-  const errEl = document.getElementById('loginError');
-  errEl.innerHTML = '';
-  if(!p1 || p1.length < 4){
-    errEl.innerHTML='<div class="alert alert-error">Password must be at least 4 characters.</div>';
-    return;
-  }
-  if(p1 !== p2){
-    errEl.innerHTML='<div class="alert alert-error">Passwords do not match.</div>';
-    return;
-  }
-  let data = null;
-  try{
-    data = await apiWrite({ action:'setStudentPassword', studentId:pendingStudentId, newPassword:p1 });
-  }catch(e){
-    errEl.innerHTML='<div class="alert alert-error">Connection failed. Try again.</div>';
-    return;
-  }
-  if(!data || data.error){
-    errEl.innerHTML=`<div class="alert alert-error">${(data && data.error) || 'Could not set password.'}</div>`;
-    return;
-  }
-  currentStudent = { id: pendingStudentId, name: pendingStudentName };
-  try{ sessionStorage.setItem('ieee_student', JSON.stringify(currentStudent)); }catch(e){}
-  pendingStudentId = ''; pendingStudentName = '';
-  document.getElementById('setPasswordBox').style.display = 'none';
-  document.getElementById('loginBtn').style.display = '';
-  document.getElementById('loginPassword').value = '';
-  document.getElementById('newStudentPassword').value = '';
-  document.getElementById('newStudentPassword2').value = '';
-  loadDashboard();
-}
+
+
+
 
 
 function logout(){
@@ -960,9 +896,6 @@ function logout(){
   serverSubDetails = {};
   try{ sessionStorage.removeItem('ieee_student'); }catch(e){}
   document.getElementById('loginId').value = '';
-  document.getElementById('loginPassword').value = '';
-  document.getElementById('setPasswordBox').style.display = 'none';
-  document.getElementById('loginBtn').style.display = '';
   document.getElementById('loginError').innerHTML = '';
   showPage('page-login');
 }
@@ -1885,16 +1818,7 @@ function populateStudentDropdown(){
   ADMIN_ROSTER.forEach(s=>{sel.innerHTML+=`<option value="${s.id}">${s.id} — ${s.name}</option>`;});
 }
 
-async function resetStudentPassword(id, name){
-  const np = prompt(`Set a new password for ${name} (ID: ${id}). Leave empty to clear it so they create one on next login:`);
-  if(np === null) return;
-  if(np && np.length < 4){ toast('Password must be at least 4 characters.'); return; }
-  try{
-    const data = await apiWrite({ action:'resetStudentPassword', studentId:id, newPassword:np || '', adminKey:getAdminKey() });
-    if(data && data.ok){ toast(np ? `Password updated for ${name}.` : `${name} will create a password on next login.`); }
-    else { toast((data && data.error) || 'Could not reset password.'); }
-  }catch(e){ toast('Connection failed.'); }
-}
+
 async function saveGrade(){
   const studentId=document.getElementById('gradeStudent').value;
   const assessment=document.getElementById('gradeAssessment').value;
@@ -1944,13 +1868,11 @@ async function addStudent(){
   const msgEl=document.getElementById('addStudentMsg');msgEl.innerHTML='';
   if(!name||!id){msgEl.innerHTML='<div class="alert alert-error">Name and ID are required.</div>';return;}
   try{
-    const pw=document.getElementById('newStudentPasswordAdmin').value.trim();
-    const data=await apiWrite({action:'addStudent',name,studentId:id,email:'',password:pw,adminKey:getAdminKey()});
+    const data=await apiWrite({action:'addStudent',name,studentId:id,email:'',adminKey:getAdminKey()});
     if(data.ok){
       msgEl.innerHTML='<div class="alert alert-success">Student added.</div>';
       document.getElementById('newStudentName').value='';
       document.getElementById('newStudentId').value='';
-      document.getElementById('newStudentPasswordAdmin').value='';
       await fetchAdminRoster();
       populateStudentDropdown();
       populateRetakeDropdowns();
@@ -2273,7 +2195,7 @@ async function loadStudentList(){
       <tbody>${data.students.map(s=>`<tr>
         <td>${s.id}</td>
         <td>${s.name}</td>
-        <td><button class="btn btn-outline btn-sm" onclick="resetStudentPassword('${s.id}','${s.name}')">Reset PW</button> <button class="btn btn-danger btn-sm" onclick="deleteStudent('${s.id}','${s.name}')">Remove</button></td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteStudent('${s.id}','${s.name}')">Remove</button></td>
       </tr>`).join('')}</tbody>
     </table></div>`;
   }catch(e){content.innerHTML='<div class="alert alert-error">Failed to load.</div>';}
