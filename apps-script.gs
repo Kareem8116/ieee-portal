@@ -63,12 +63,21 @@ function loadQuestionsFromSheet(examId) {
     try { options = JSON.parse(String(row[h['Options']] || '[]')); } catch (e) { options = []; }
     let wrongReasons = {};
     try { wrongReasons = JSON.parse(String(row[h['WrongReasons']] || '{}')); } catch (e) { wrongReasons = {}; }
+    const qType = String(row[h['Type']] || 'mcq').trim();
+    // FIX (2026-12-18): True/False answers are stored as booleans in the Sheet.
+    // Number(true) is 1, and scoreAnswers/buildReview compare the student's
+    // boolean answer with strict equality, so a numeric 1/0 marked every
+    // True/False question wrong. Keep booleans for 'tf', numbers for 'mcq'.
+    const rawCorrect = row[h['Correct']];
+    const correct = qType === 'tf'
+      ? (rawCorrect === true || String(rawCorrect).toLowerCase() === 'true')
+      : Number(rawCorrect);
     out.push({
       id: Number(row[h['QId']]),
-      type: String(row[h['Type']] || 'mcq').trim(),
+      type: qType,
       text: String(row[h['Text']] || ''),
       options: options,
-      correct: Number(row[h['Correct']]),
+      correct: correct,
       wrongReasons: wrongReasons,
       explanation: String(row[h['Explanation']] || '')
     });
@@ -121,7 +130,7 @@ function scoreAnswers(examId, answers) {
     const a = answers ? answers[String(q.id)] : undefined;
     if (a === undefined || a === null || a === '') return;
     if (q.type === 'mcq') { if (Number(a) === q.correct) correct++; }
-    else if ((a === true || a === 'true') === q.correct) correct++;
+    else if ((a === true || a === 'true' || a === 1 || a === '1') === (q.correct === true || q.correct === 1 || q.correct === 'true')) correct++;
   });
   return { correct: correct, total: bank.length };
 }
@@ -136,8 +145,8 @@ function buildReview(examId, answers) {
       userAnswer = hasAns ? Number(raw) : null;
       isCorrect = hasAns && userAnswer === q.correct;
     } else {
-      userAnswer = hasAns ? (raw === true || raw === 'true') : null;
-      isCorrect = hasAns && userAnswer === q.correct;
+      userAnswer = hasAns ? (raw === true || raw === 'true' || raw === 1 || raw === '1') : null;
+      isCorrect = hasAns && userAnswer === (q.correct === true || q.correct === 1 || q.correct === 'true');
     }
     return {
       id: q.id, type: q.type, text: q.text,
